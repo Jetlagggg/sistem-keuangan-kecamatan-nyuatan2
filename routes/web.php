@@ -30,7 +30,7 @@ Route::middleware(['auth'])->group(function () {
 
     // 2b. Laporan Anggaran per Pos
     Route::get('/categories/laporan', [CategoryController::class, 'laporan'])->name('categories.laporan');
-    Route::get('/categories/laporan/csv', [CategoryController::class, 'laporanCsv'])->name('categories.laporan.csv');
+    Route::get('/categories/laporan/xlsx', [CategoryController::class, 'laporanXlsx'])->name('categories.laporan.xlsx');
 
     // 3. Hapus Dana GU (Tombol Sampah)
     Route::delete('/hapus-dana/{budgetStage}', [CategoryController::class, 'destroyBudget'])->name('budget.destroy');
@@ -39,14 +39,17 @@ Route::middleware(['auth'])->group(function () {
     // 1. Cetak Laporan PDF
     Route::get('/transactions/cetak', [TransactionController::class, 'cetak'])->name('transactions.cetak');
 
-    // 1b. Ekspor Laporan Excel/CSV
+    // 1b. Ekspor Laporan Excel (XLSX)
     Route::get('/transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
+    Route::get('/transactions/export/official', [TransactionController::class, 'exportOfficial'])->name('transactions.export.official');
 
     // 2. Kelola Transaksi (hanya method yang tersedia)
     Route::resource('transactions', TransactionController::class)
         ->only(['index', 'store', 'update', 'destroy']);
 
     // 2b. Verifikasi transaksi (admin)
+    Route::post('/transactions/bulk-verify', [TransactionController::class, 'bulkVerify'])->name('transactions.bulk-verify');
+    Route::post('/transactions/bulk-reject', [TransactionController::class, 'bulkReject'])->name('transactions.bulk-reject');
     Route::post('/transactions/{transaction}/verify', [TransactionController::class, 'verify'])->name('transactions.verify');
     Route::post('/transactions/{transaction}/reject', [TransactionController::class, 'reject'])->name('transactions.reject');
 

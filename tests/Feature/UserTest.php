@@ -23,6 +23,18 @@ class UserTest extends TestCase
         $this->actingAs($admin)->get(route('users.index'))->assertOk();
     }
 
+    public function test_users_page_uses_indonesian_role_and_password_labels(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('Peran')
+            ->assertSee('Kata Sandi')
+            ->assertSee('Pemantau');
+    }
+
     public function test_bendahara_cannot_view_users_page(): void
     {
         $bendahara = User::factory()->bendahara()->create();

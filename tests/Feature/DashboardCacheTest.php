@@ -41,6 +41,36 @@ class DashboardCacheTest extends TestCase
         $this->assertSame(750_000, (int) $tren['data'][now()->month - 1]);
     }
 
+    public function test_tren_only_counts_approved_transactions(): void
+    {
+        $category = Category::factory()->create();
+
+        Transaction::factory()->create([
+            'category_id' => $category->id,
+            'jenis' => 'keluar',
+            'status' => Transaction::STATUS_DISETUJUI,
+            'nominal' => 750_000,
+            'tanggal' => now()->toDateString(),
+        ]);
+        Transaction::factory()->draft()->create([
+            'category_id' => $category->id,
+            'jenis' => 'keluar',
+            'nominal' => 500_000,
+            'tanggal' => now()->toDateString(),
+        ]);
+        Transaction::factory()->create([
+            'category_id' => $category->id,
+            'jenis' => 'keluar',
+            'status' => Transaction::STATUS_DITOLAK,
+            'nominal' => 250_000,
+            'tanggal' => now()->toDateString(),
+        ]);
+
+        $tren = DashboardCache::tren();
+
+        $this->assertSame(750_000, (int) $tren['data'][now()->month - 1]);
+    }
+
     public function test_flush_clears_cached_values(): void
     {
         BudgetStage::factory()->create(['nominal' => 400_000]);

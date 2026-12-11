@@ -22,42 +22,60 @@
                     <span class="sheet-meta">Pengeluaran</span>
                 </div>
                 <div class="sheet-body">
-                    <form action="{{ route('transactions.store') }}" method="POST">
+                    <form action="{{ route('transactions.store') }}" method="POST" data-submit-once>
                         @csrf
+                        <input type="hidden" name="_form" value="transaction">
                         <div class="mb-3">
                             <label class="form-label" for="tanggal">Tanggal</label>
-                            <input type="date" id="tanggal" name="tanggal" class="form-control" value="{{ date('Y-m-d') }}" required>
+                            <input type="date" id="tanggal" name="tanggal" class="form-control @error('tanggal') is-invalid @enderror" value="{{ old('tanggal', date('Y-m-d')) }}" required
+                                @error('tanggal') aria-invalid="true" aria-describedby="tanggal-error" @enderror>
+                            @include('partials.field-error', ['name' => 'tanggal', 'id' => 'tanggal-error'])
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="budget_stage_id">Sumber Dana (GU)</label>
-                            <select name="budget_stage_id" id="budget_stage_id" class="form-select" required>
+                            <select name="budget_stage_id" id="budget_stage_id" class="form-select @error('budget_stage_id') is-invalid @enderror" required
+                                @error('budget_stage_id') aria-invalid="true" aria-describedby="budget_stage_id-error" @enderror>
                                 <option value="">— Pilih Sumber Dana —</option>
                                 @foreach($stages as $stage)
-                                    <option value="{{ $stage->id }}">{{ $stage->nama_tahap }}</option>
+                                    @php $sisaStage = max(0, (float) $stage->nominal - (float) ($stage->komitmen ?? 0)); @endphp
+                                    <option value="{{ $stage->id }}" data-sisa="{{ $sisaStage }}" {{ old('budget_stage_id') == $stage->id ? 'selected' : '' }}>
+                                        {{ $stage->nama_tahap }} (Sisa Dana: Rp {{ number_format($sisaStage, 0, ',', '.') }})
+                                    </option>
                                 @endforeach
                             </select>
+                            <small id="pesanSisaDana" class="form-hint" aria-live="polite"></small>
+                            @include('partials.field-error', ['name' => 'budget_stage_id', 'id' => 'budget_stage_id-error'])
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="pilihKategori">Pos Anggaran</label>
-                            <select name="category_id" id="pilihKategori" class="form-select" required>
+                            <select name="category_id" id="pilihKategori" class="form-select @error('category_id') is-invalid @enderror" required
+                                @error('category_id') aria-invalid="true" aria-describedby="category_id-error" @enderror>
                                 <option value="" data-sisa="0">— Pilih Pos —</option>
                                 @foreach($categories as $c)
-                                    <option value="{{ $c->id }}" data-sisa="{{ $c->sisa_saat_ini }}">{{ $c->nama }} (Sisa: {{ number_format($c->sisa_saat_ini, 0, ',', '.') }})</option>
+                                    <option value="{{ $c->id }}" data-sisa="{{ $c->sisa_saat_ini }}" {{ old('category_id') == $c->id ? 'selected' : '' }}>{{ $c->nama }} (Sisa: {{ number_format($c->sisa_saat_ini, 0, ',', '.') }})</option>
                                 @endforeach
                             </select>
+                            @include('partials.field-error', ['name' => 'category_id', 'id' => 'category_id-error'])
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="inputNominal">Nominal (Rp)</label>
-                            <input type="text" name="nominal" id="inputNominal" class="form-control input-rupiah" placeholder="0" required disabled>
+                            <input type="text" name="nominal" id="inputNominal" class="form-control input-rupiah @error('nominal') is-invalid @enderror" placeholder="0" value="{{ old('nominal') }}" required
+                                @disabled(! old('category_id'))
+                                @error('nominal') aria-invalid="true" aria-describedby="nominal-error" @enderror>
                             <small id="pesanSisa" class="form-hint" aria-live="polite"></small>
+                            @include('partials.field-error', ['name' => 'nominal', 'id' => 'nominal-error'])
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="penerima">Penerima</label>
-                            <input type="text" id="penerima" name="penerima" class="form-control" placeholder="Nama penerima">
+                            <input type="text" id="penerima" name="penerima" class="form-control @error('penerima') is-invalid @enderror" placeholder="Nama penerima" value="{{ old('penerima') }}"
+                                @error('penerima') aria-invalid="true" aria-describedby="penerima-error" @enderror>
+                            @include('partials.field-error', ['name' => 'penerima', 'id' => 'penerima-error'])
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="keterangan">Uraian</label>
-                            <textarea id="keterangan" name="keterangan" class="form-control" rows="3" placeholder="Keperluan pengeluaran"></textarea>
+                            <textarea id="keterangan" name="keterangan" class="form-control @error('keterangan') is-invalid @enderror" rows="3" placeholder="Keperluan pengeluaran"
+                                @error('keterangan') aria-invalid="true" aria-describedby="keterangan-error" @enderror>{{ old('keterangan') }}</textarea>
+                            @include('partials.field-error', ['name' => 'keterangan', 'id' => 'keterangan-error'])
                         </div>
                         <div class="form-actions">
                             <button type="submit" id="btnSimpan" class="btn btn-primary" disabled>Simpan Transaksi</button>
@@ -98,7 +116,7 @@
             <section class="sheet" aria-labelledby="filter-title">
                 <div class="sheet-head">
                     <h2 class="sheet-title" id="filter-title">Filter &amp; Cetak</h2>
-                    <span class="sheet-meta">Laporan mengikuti filter aktif</span>
+                    <span class="sheet-meta">PDF &amp; ekspor resmi hanya transaksi disetujui</span>
                 </div>
                 <div class="sheet-body">
                     <form action="{{ route('transactions.index') }}" method="GET" id="searchForm">
@@ -137,8 +155,9 @@
                             </div>
                             <div class="filter-field actions">
                                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i> Cari</button>
-                                <a href="{{ route('transactions.cetak', request()->all()) }}" target="_blank" class="btn btn-secondary"><i class="fa-solid fa-print me-1" aria-hidden="true"></i> Cetak</a>
-                                <a href="{{ route('transactions.export', request()->all()) }}" class="btn btn-secondary"><i class="fa-solid fa-file-excel me-1" aria-hidden="true"></i> CSV</a>
+                                <button type="submit" formaction="{{ route('transactions.cetak') }}" formtarget="_blank" class="btn btn-secondary"><i class="fa-solid fa-print me-1" aria-hidden="true"></i> Cetak Resmi</button>
+                                <button type="submit" formaction="{{ route('transactions.export.official') }}" class="btn btn-secondary"><i class="fa-solid fa-file-excel me-1" aria-hidden="true"></i> Ekspor Resmi</button>
+                                <button type="submit" formaction="{{ route('transactions.export') }}" class="btn btn-secondary"><i class="fa-solid fa-file-excel me-1" aria-hidden="true"></i> Ekspor Filter</button>
                             </div>
                         </div>
                     </form>
@@ -150,13 +169,29 @@
                     <h2 class="sheet-title" id="buku-title">Buku Transaksi</h2>
                     <span class="sheet-meta">{{ $transactions->count() }} baris di halaman ini</span>
                 </div>
+                @if(auth()->user()->isAdmin())
+                <div class="sheet-body">
+                    <form id="bulkForm" action="{{ route('transactions.bulk-verify') }}" method="POST" data-submit-once class="d-flex flex-wrap align-items-center gap-2">
+                        @csrf
+                        <input type="hidden" name="reason" id="bulkReason">
+                        <button type="submit" id="bulkVerify" class="btn btn-sm btn-primary">Setujui terpilih</button>
+                        <button type="button" id="bulkReject" class="btn btn-sm btn-outline-danger">Tolak terpilih</button>
+                        <span class="form-hint">Centang transaksi berstatus Menunggu untuk verifikasi massal.</span>
+                    </form>
+                </div>
+                @endif
                 <div class="table-responsive">
                     <table class="table-ledger">
                         <thead>
                             <tr>
+                                @if(auth()->user()->isAdmin())
+                                <th scope="col" class="center">Pilih</th>
+                                @endif
                                 <th scope="col">Tanggal</th>
                                 <th scope="col">Uraian</th>
+                                <th scope="col">Sumber Dana</th>
                                 <th scope="col" class="num">Nominal</th>
+                                <th scope="col" class="balance">Saldo</th>
                                 <th scope="col" class="center">Aksi</th>
                             </tr>
                         </thead>
@@ -168,12 +203,26 @@
                                     \App\Models\Transaction::STATUS_DITOLAK => ['Ditolak', 'tag-red'],
                                     default => ['Menunggu', 'tag-muted'],
                                 };
+                                $saldo = $saldoMap[$t->id] ?? null;
                             @endphp
                             <tr>
+                                @if(auth()->user()->isAdmin())
+                                <td class="center">
+                                    @if($t->isDraft())
+                                    <input type="checkbox" class="form-check-input" name="ids[]" value="{{ $t->id }}" form="bulkForm" aria-label="Pilih transaksi {{ $t->category->nama ?? 'Umum' }} tanggal {{ $t->tanggal->format('d/m/Y') }}">
+                                    @endif
+                                </td>
+                                @endif
                                 <td class="cell-date">
                                     {{ $t->tanggal->format('d/m/Y') }}
                                     <span class="cell-meta">{{ $t->budgetStage->nama_tahap ?? 'Non-GU' }}</span>
                                     <span class="tag {{ $statusMeta[1] }}">{{ $statusMeta[0] }}</span>
+                                    @if($t->verified_by_name)
+                                    <span class="cell-meta">{{ $t->isRejected() ? 'Ditolak oleh' : 'Verifikator' }}: {{ $t->verified_by_name }}</span>
+                                    @endif
+                                    @if($t->isRejected() && $t->rejection_reason)
+                                    <span class="cell-sub">Alasan: {{ $t->rejection_reason }}</span>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="cell-strong">{{ $t->category->nama ?? 'Umum' }}</span>
@@ -184,7 +233,9 @@
                                     <span class="cell-meta"><i class="fa-regular fa-user me-1" aria-hidden="true"></i>{{ $t->penerima }}</span>
                                     @endif
                                 </td>
-                                <td class="num" style="color: var(--red);">− Rp {{ number_format($t->nominal, 0, ',', '.') }}</td>
+                                <td class="cell-date">{{ $t->budgetStage->nama_tahap ?? '—' }}</td>
+                                <td class="num">− Rp {{ number_format($t->nominal, 0, ',', '.') }}</td>
+                                <td class="balance">{{ $saldo !== null ? 'Rp '.number_format($saldo, 0, ',', '.') : '—' }}</td>
                                 <td class="center">
                                     <div class="d-flex gap-1 justify-content-center flex-wrap">
                                         @can('verify', $t)
@@ -210,7 +261,10 @@
                             </tr>
                             @empty
                             <tr class="empty-row">
-                                <td colspan="4">Belum ada transaksi pada filter ini.</td>
+                                <td colspan="{{ auth()->user()->isAdmin() ? 7 : 6 }}">
+                                    Belum ada transaksi pada filter ini.
+                                    <div class="mt-2"><a href="{{ route('transactions.index') }}" class="btn btn-sm btn-secondary">Reset filter</a></div>
+                                </td>
                             </tr>
                             @endforelse
                         </tbody>
@@ -228,29 +282,94 @@
 @push('scripts')
     <script>
         const pilihKategori = document.getElementById('pilihKategori');
+        const pilihStage = document.getElementById('budget_stage_id');
         const inputNominal = document.getElementById('inputNominal');
         const btnSimpan = document.getElementById('btnSimpan');
         const pesanSisa = document.getElementById('pesanSisa');
+        const pesanSisaDana = document.getElementById('pesanSisaDana');
+        const rupiah = (value) => new Intl.NumberFormat('id-ID').format(value);
+
+        function sisaKategori() {
+            return parseFloat(pilihKategori.options[pilihKategori.selectedIndex]?.getAttribute('data-sisa')) || 0;
+        }
+
+        function tampilkanSisaKategori() {
+            if (!pilihKategori?.value) {
+                pesanSisa.textContent = '';
+                return;
+            }
+            pesanSisa.textContent = `Sisa Anggaran: Rp ${rupiah(sisaKategori())}`;
+        }
+
+        function tampilkanSisaDana() {
+            if (!pilihStage?.value) {
+                pesanSisaDana.textContent = '';
+                return;
+            }
+            const sisa = parseFloat(pilihStage.options[pilihStage.selectedIndex]?.getAttribute('data-sisa')) || 0;
+            pesanSisaDana.textContent = `Sisa Dana: Rp ${rupiah(sisa)}`;
+        }
 
         if (pilihKategori && inputNominal) {
             pilihKategori.addEventListener('change', function () {
-                const sisa = parseFloat(this.options[this.selectedIndex].getAttribute('data-sisa')) || 0;
                 inputNominal.disabled = false; inputNominal.value = '';
-                pesanSisa.innerHTML = `Sisa Anggaran: Rp ${new Intl.NumberFormat('id-ID').format(sisa)}`;
+                btnSimpan.disabled = false;
+                tampilkanSisaKategori();
             });
             inputNominal.addEventListener('keyup', function () {
                 let val = this.value.replace(/\./g, '');
-                this.value = val ? new Intl.NumberFormat('id-ID').format(val) : '';
+                this.value = val ? rupiah(val) : '';
                 let nominal = parseFloat(val) || 0;
-                let sisa = parseFloat(pilihKategori.options[pilihKategori.selectedIndex].getAttribute('data-sisa')) || 0;
+                let sisa = sisaKategori();
 
                 if (nominal > sisa) {
                     this.classList.add('is-invalid'); btnSimpan.disabled = true;
-                    pesanSisa.innerHTML = `<span class="text-danger fw-bold">Melebihi anggaran. Maksimal Rp ${new Intl.NumberFormat('id-ID').format(sisa)}</span>`;
+                    pesanSisa.innerHTML = `<span class="text-danger fw-bold">Melebihi anggaran. Maksimal Rp ${rupiah(sisa)}</span>`;
                 } else {
                     this.classList.remove('is-invalid'); btnSimpan.disabled = false;
-                    pesanSisa.innerHTML = `Sisa Anggaran: Rp ${new Intl.NumberFormat('id-ID').format(sisa)}`;
+                    tampilkanSisaKategori();
                 }
+            });
+
+            if (pilihKategori.value) {
+                inputNominal.disabled = false;
+                btnSimpan.disabled = false;
+                tampilkanSisaKategori();
+            }
+        }
+
+        if (pilihStage && pesanSisaDana) {
+            pilihStage.addEventListener('change', tampilkanSisaDana);
+            tampilkanSisaDana();
+        }
+
+        const bulkForm = document.getElementById('bulkForm');
+        const bulkReject = document.getElementById('bulkReject');
+        const bulkVerify = document.getElementById('bulkVerify');
+
+        if (bulkForm && bulkReject && bulkVerify) {
+            bulkVerify.addEventListener('click', function () {
+                bulkForm.action = '{{ route('transactions.bulk-verify') }}';
+            });
+
+            bulkReject.addEventListener('click', function () {
+                if (!bulkForm.querySelectorAll('input[name="ids[]"]:checked').length) {
+                    alert('Pilih minimal satu transaksi terlebih dahulu.');
+                    return;
+                }
+
+                const reason = prompt('Alasan penolakan untuk transaksi terpilih:');
+                if (reason === null) {
+                    return;
+                }
+                if (!reason.trim()) {
+                    alert('Alasan penolakan wajib diisi.');
+                    return;
+                }
+
+                document.getElementById('bulkReason').value = reason.trim();
+                bulkForm.action = '{{ route('transactions.bulk-reject') }}';
+                bulkForm.requestSubmit();
             });
         }
     </script>

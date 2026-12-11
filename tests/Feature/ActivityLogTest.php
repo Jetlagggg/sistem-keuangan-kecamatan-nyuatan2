@@ -16,6 +16,24 @@ class ActivityLogTest extends TestCase
         $this->get(route('activity-logs.index'))->assertRedirect(route('login'));
     }
 
+    public function test_bendahara_cannot_view_activity_logs(): void
+    {
+        $bendahara = User::factory()->bendahara()->create();
+
+        $this->actingAs($bendahara)
+            ->get(route('activity-logs.index'))
+            ->assertForbidden();
+    }
+
+    public function test_viewer_cannot_view_activity_logs(): void
+    {
+        $viewer = User::factory()->viewer()->create();
+
+        $this->actingAs($viewer)
+            ->get(route('activity-logs.index'))
+            ->assertForbidden();
+    }
+
     public function test_admin_can_view_activity_logs_with_a_logged_description(): void
     {
         $admin = User::factory()->admin()->create();
@@ -28,6 +46,23 @@ class ActivityLogTest extends TestCase
         $this->get(route('activity-logs.index'))
             ->assertOk()
             ->assertSee('Login berhasil');
+    }
+
+    public function test_actor_name_survives_user_deletion(): void
+    {
+        $actor = User::factory()->bendahara()->create(['name' => 'Bendahara Hilang']);
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($actor);
+        ActivityLog::record('create', 'transactions', 1, 'Uji snapshot pelaku');
+        $actor->delete();
+
+        $this->actingAs($admin)
+            ->get(route('activity-logs.index'))
+            ->assertOk()
+            ->assertSee('Bendahara Hilang')
+            ->assertSee('Transaksi #')
+            ->assertDontSee('transactions #');
     }
 
     public function test_activity_logs_can_be_filtered_by_action(): void

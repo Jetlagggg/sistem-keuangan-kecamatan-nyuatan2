@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -31,8 +32,15 @@ class AuthController extends Controller
         $this->ensureIsNotRateLimited($request);
 
         $user = User::where('email', $request->email)->first();
+        $passwordMatches = $user !== null && Hash::check((string) $request->password, $user->password);
 
         if ($user && $user->isLocked()) {
+            if (! $passwordMatches) {
+                RateLimiter::hit($this->throttleKey($request), 60);
+
+                return back()->with('error', 'Email atau Password salah!');
+            }
+
             $minutes = (int) ceil(now()->diffInSeconds($user->locked_until, false) / 60);
 
             throw ValidationException::withMessages([

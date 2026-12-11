@@ -10,4 +10,9 @@ return [
         'max_login_attempts' => (int) env('LOGIN_MAX_ATTEMPTS', 5),
         'lockout_minutes' => (int) env('LOGIN_LOCKOUT_MINUTES', 15),
     ],
+
+    'admin' => [
+        'email' => env('SEED_ADMIN_EMAIL'),
+        'password' => env('SEED_ADMIN_PASSWORD'),
+    ],
 ];

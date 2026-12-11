@@ -30,6 +30,16 @@ class ThemeTest extends TestCase
         $response->assertSee('js/theme.js', false);
     }
 
+    public function test_active_navigation_has_aria_current(): void
+    {
+        $user = User::factory()->admin()->create();
+
+        $this->actingAs($user)
+            ->get(route('transactions.index'))
+            ->assertOk()
+            ->assertSee('aria-current="page"', false);
+    }
+
     public function test_theme_script_is_shipped(): void
     {
         $this->assertFileExists(public_path('js/theme.js'));

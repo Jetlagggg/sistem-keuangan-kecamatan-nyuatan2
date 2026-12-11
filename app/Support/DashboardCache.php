@@ -72,6 +72,7 @@ class DashboardCache
             $tahun = (int) now()->year;
 
             $perBulan = Transaction::where('jenis', 'keluar')
+                ->approved()
                 ->whereYear('tanggal', $tahun)
                 ->get(['tanggal', 'nominal'])
                 ->groupBy(fn ($t) => (int) $t->tanggal->month)

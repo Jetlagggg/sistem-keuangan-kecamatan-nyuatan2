@@ -1,6 +1,10 @@
 *.log
 .DS_Store
+/.impeccable/critique
 /.impeccable/review
+/.opencode
+/.qodo
+/.superpowers
 
 .env
 .env.backup

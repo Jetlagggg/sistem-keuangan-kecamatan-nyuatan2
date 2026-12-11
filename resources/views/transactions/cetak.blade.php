@@ -32,6 +32,15 @@
     </style>
 </head>
 <body>
+    @php
+        $bulanIndonesia = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $sekarang = now();
+        $tanggalCetak = $sekarang->format('d').' '.$bulanIndonesia[(int) $sekarang->format('n')].' '.$sekarang->format('Y H:i');
+    @endphp
 
     <table class="header-table">
         <tr>
@@ -56,7 +65,9 @@
     <div class="judul-laporan">
         <h3>{{ $judulLaporan }}</h3>
         <p>Laporan Realisasi Keuangan</p>
-        <small>Dicetak pada: {{ date('d F Y H:i') }}</small>
+        <small>Dicetak pada: {{ $tanggalCetak }}</small>
+        <br>
+        <small>Saldo kas dihitung dari seluruh dana dan realisasi disetujui sampai {{ $balance['periodeLabel'] }}.</small>
     </div>
 
     <table class="data-table">
@@ -78,7 +89,12 @@
                 <td class="text-center mono">{{ $no++ }}</td>
                 <td class="mono">{{ $t->tanggal->format('d/m/Y') }}</td>
                 <td>{{ $t->category->nama ?? '-' }}</td>
-                <td>{{ $t->keterangan }}</td>
+                <td>
+                    {{ $t->keterangan }}
+                    @if($t->verified_by_name)
+                    <br><small>Verifikator: {{ $t->verified_by_name }}</small>
+                    @endif
+                </td>
                 <td>{{ $t->penerima }}</td>
                 <td class="text-center">{{ $t->budgetStage->nama_tahap ?? '-' }}</td>
                 <td class="text-end mono">{{ number_format($t->nominal, 0, ',', '.') }}</td>
@@ -89,17 +105,17 @@
         <tfoot>
             <tr class="summary-row">
                 <td colspan="6" class="text-end">TOTAL REALISASI PENGELUARAN</td>
-                <td class="text-end mono">Rp {{ number_format($totalKeluar, 0, ',', '.') }}</td>
+                <td class="text-end mono">Rp {{ number_format($balance['totalKeluar'], 0, ',', '.') }}</td>
             </tr>
 
             <tr class="summary-row">
                 <td colspan="6" class="text-end">TOTAL PAGU ANGGARAN (DANA MASUK)</td>
-                <td class="text-end mono">Rp {{ number_format($totalMasuk, 0, ',', '.') }}</td>
+                <td class="text-end mono">Rp {{ number_format($balance['totalMasuk'], 0, ',', '.') }}</td>
             </tr>
 
             <tr class="summary-row final">
-                <td colspan="6" class="text-end">SISA KAS (SALDO)</td>
-                <td class="text-end mono">Rp {{ number_format($saldoAkhir, 0, ',', '.') }}</td>
+                <td colspan="6" class="text-end">SISA KAS s.d. {{ $balance['periodeLabel'] }}</td>
+                <td class="text-end mono">Rp {{ number_format($balance['saldoAkhir'], 0, ',', '.') }}</td>
             </tr>
         </tfoot>
     </table>

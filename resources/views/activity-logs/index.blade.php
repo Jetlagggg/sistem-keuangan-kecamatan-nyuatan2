@@ -3,6 +3,15 @@
 @section('title', 'Riwayat Aktivitas')
 
 @section('content')
+    @php
+        $tableLabels = [
+            'transactions' => 'Transaksi',
+            'categories' => 'Pos Anggaran',
+            'budget_stages' => 'Dana Tahap',
+            'users' => 'Pengguna',
+            'activity_logs' => 'Riwayat Aktivitas',
+        ];
+    @endphp
     <div class="page-head">
         <div>
             <h1 class="page-title">Riwayat Aktivitas</h1>
@@ -44,7 +53,7 @@
                         <select name="table_name" id="filter-table" class="form-select">
                             <option value="">— Semua —</option>
                             @foreach($tables as $tb)
-                                <option value="{{ $tb }}" {{ request('table_name') === $tb ? 'selected' : '' }}>{{ $tb }}</option>
+                                <option value="{{ $tb }}" {{ request('table_name') === $tb ? 'selected' : '' }}>{{ $tableLabels[$tb] ?? $tb }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -100,9 +109,9 @@
                     @endphp
                     <tr>
                         <td class="cell-date">{{ $log->created_at->format('d/m/Y H:i') }}</td>
-                        <td>{{ $log->user->name ?? 'Sistem' }}</td>
+                        <td>{{ $log->actor_name ?? $log->user->name ?? 'Sistem' }}</td>
                         <td><span class="tag {{ $aksi[1] }}">{{ $aksi[0] }}</span></td>
-                        <td class="cell-date">{{ $log->table_name }} #{{ $log->record_id }}</td>
+                        <td class="cell-date">{{ $tableLabels[$log->table_name] ?? $log->table_name }} #{{ $log->record_id }}</td>
                         <td>{{ $log->description }}</td>
                         <td class="cell-date">{{ $log->ip_address ?? '—' }}</td>
                     </tr>

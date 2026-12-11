@@ -7,6 +7,7 @@ use App\Models\BudgetStage;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Support\DashboardCache;
+use App\Support\LaporanSpreadsheet;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -64,35 +65,14 @@ class CategoryController extends Controller
         return $pdf->stream('laporan-pos-anggran.pdf');
     }
 
-    // --- 1c. LAPORAN ANGGARAN PER POS (CSV) ---
-    public function laporanCsv()
+    // --- 1c. LAPORAN ANGGARAN PER POS (XLSX) ---
+    public function laporanXlsx()
     {
         [$categories, $totalPagu, $totalBudgetPos, $totalRealisasi] = $this->dataLaporanPos();
 
-        $filename = 'laporan-pos-'.now()->format('Ymd-His').'.csv';
+        $spreadsheet = LaporanSpreadsheet::pos($categories, $totalPagu, $totalBudgetPos, $totalRealisasi);
 
-        return response()->streamDownload(function () use ($categories, $totalPagu, $totalBudgetPos, $totalRealisasi) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-
-            fputcsv($out, ['No', 'Pos Kegiatan', 'Pagu (Rp)', 'Realisasi (Rp)', 'Sisa (Rp)', '%'], ';');
-
-            foreach ($categories as $i => $c) {
-                fputcsv($out, [
-                    $i + 1,
-                    $c->nama,
-                    $c->budget,
-                    $c->terpakai_saat_ini,
-                    $c->sisa_saat_ini,
-                    number_format($c->persen_realisasi, 2, ',', '.'),
-                ], ';');
-            }
-
-            fputcsv($out, ['', 'TOTAL POS', $totalBudgetPos, $totalRealisasi, $totalBudgetPos - $totalRealisasi, ''], ';');
-            fputcsv($out, ['', 'TOTAL PAGU KANTOR', $totalPagu, '', '', ''], ';');
-
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return LaporanSpreadsheet::download($spreadsheet, 'laporan-pos-'.now()->format('Ymd-His').'.xlsx');
     }
 
     private function dataLaporanPos(): array
@@ -190,9 +170,22 @@ class CategoryController extends Controller
             'budget' => ['required', 'regex:/^[0-9.]{1,30}$/'],
         ]);
 
+        $budget = $this->parseAmount($request->budget, 'budget');
+        $committed = Transaction::query()
+            ->where('category_id', $category->id)
+            ->where('jenis', 'keluar')
+            ->committed()
+            ->sum('nominal');
+
+        if ($budget < $committed) {
+            throw ValidationException::withMessages([
+                'budget' => 'Pagu tidak boleh lebih kecil dari komitmen Rp '.number_format($committed, 0, ',', '.').'.',
+            ]);
+        }
+
         $category->update([
             'nama' => $request->nama,
-            'budget' => $this->parseAmount($request->budget, 'budget'),
+            'budget' => $budget,
         ]);
 
         ActivityLog::record('update', 'categories', $category->id, 'Mengubah pos '.$category->nama);

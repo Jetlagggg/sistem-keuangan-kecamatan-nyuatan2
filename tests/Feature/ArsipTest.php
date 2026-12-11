@@ -48,6 +48,58 @@ class ArsipTest extends TestCase
         $this->assertNotSoftDeleted($transaction);
     }
 
+    public function test_restore_transaction_is_rejected_when_budget_no_longer_fits(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = Category::factory()->create(['budget' => 1_000_000]);
+        $stage = BudgetStage::factory()->create(['nominal' => 1_000_000]);
+        $old = Transaction::factory()->create([
+            'category_id' => $category->id,
+            'budget_stage_id' => $stage->id,
+            'nominal' => 600_000,
+        ]);
+        $old->delete();
+        Transaction::factory()->create([
+            'category_id' => $category->id,
+            'budget_stage_id' => $stage->id,
+            'nominal' => 1_000_000,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('arsip.transactions.restore', $old->id))
+            ->assertSessionHas('error');
+
+        $this->assertSoftDeleted($old);
+    }
+
+    public function test_restore_transaction_is_rejected_when_parent_is_archived(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = Category::factory()->create();
+        $transaction = Transaction::factory()->create(['category_id' => $category->id]);
+        $transaction->delete();
+        $category->delete();
+
+        $this->actingAs($admin)
+            ->post(route('arsip.transactions.restore', $transaction->id))
+            ->assertSessionHas('error');
+
+        $this->assertSoftDeleted($transaction);
+    }
+
+    public function test_archive_is_paginated_per_data_type(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        Transaction::factory()->count(30)->create()->each->delete();
+
+        $this->actingAs($admin)
+            ->get(route('arsip.index'))
+            ->assertOk()
+            ->assertViewHas('transactions', fn ($paginator) => $paginator->total() === 30 && $paginator->count() === 25)
+            ->assertSee('transactions_page=2', false);
+    }
+
     public function test_admin_can_force_delete_archived_transaction(): void
     {
         $admin = User::factory()->admin()->create();

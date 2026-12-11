@@ -10,7 +10,7 @@ return [
     'logo' => 'img/kubar.png',
 
     'bendahara' => [
-        'nama' => env('LAPORAN_BENDAHARA_NAMA', 'LIDIA MANOPO'),
-        'nip' => env('LAPORAN_BENDAHARA_NIP', '19850831 201001 2 023'),
+        'nama' => env('LAPORAN_BENDAHARA_NAMA', 'Nama Bendahara'),
+        'nip' => env('LAPORAN_BENDAHARA_NIP', 'NIP Bendahara'),
     ],
 ];

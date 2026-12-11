@@ -72,11 +72,20 @@ Pengujian memakai SQLite in-memory (`phpunit.xml`), jadi tidak perlu database un
   melebihi sisa pagu pos maupun sisa dana tahap.
 - **Status & verifikasi transaksi** (`transactions.status`): `draft`, `disetujui`, `ditolak`.
   Input bendahara → `draft`; input admin → otomatis `disetujui`. Admin menyetujui/menolak lewat
-  `transactions.verify` / `transactions.reject` (`TransactionPolicy::verify` = admin). Hanya
-  transaksi `disetujui` (scope `approved`) yang dihitung sebagai realisasi dan tampil di laporan
-  PDF/CSV; `guardBudget` tetap menghitung semua status agar pagu tidak terlampaui oleh draft.
+  `transactions.verify` / `transactions.reject` atau massal lewat `transactions.bulk-verify` /
+  `transactions.bulk-reject` (`TransactionPolicy::verify` = admin; bulk reject wajib `reason`).
+  Hanya transaksi `disetujui` (scope `approved`) yang dihitung sebagai realisasi dan tampil di
+  laporan PDF/XLSX resmi; `guardBudget` menghitung `draft` + `disetujui` via scope `committed`,
+  sedangkan `ditolak` tidak memakai pagu.
+- **Dua mode ekspor**: `transactions.export` mengikuti filter aktif dan menyertakan kolom status
+  (transaksi kerja), sedangkan `transactions.export.official` + `transactions.cetak` hanya
+  transaksi `disetujui`.
+- **Saldo**: `LedgerBalance::forPage` menghitung saldo berjalan dari transaksi `disetujui`
+  (opening sebelum baris pertama halaman); `ReportBalance::for` menghitung saldo PDF.
 - **Bahasa**: locale `id` (`lang/id`), pesan validasi/auth/paginasi berbahasa Indonesia.
-- **Audit trail**: setiap perubahan memanggil `ActivityLog::record(...)`.
+- **Audit trail**: setiap perubahan memanggil `ActivityLog::record(...)`; nama/peran pelaku
+  (`actor_name`, `actor_role`) dan nama verifikator (`verified_by_name`) disimpan sebagai snapshot.
+  Halaman riwayat hanya dapat diakses admin (`ActivityLogPolicy`).
 - **Pencadangan**: `app/Console/Commands/BackupDatabase.php` (`keuangan:backup`) menyalin
   database ke `storage/app/backups` (konfigurasi `config/keuangan.php`); dijadwalkan harian
   di `routes/console.php`.

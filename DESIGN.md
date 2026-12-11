@@ -210,7 +210,7 @@ The theme switch changes the desk from daylight paper to a night ledger. It is n
 
 **Character:** A neutral workhorse for prose and a strict tabular face for money. The pairing reads like a government ledger that was designed, not a spreadsheet that was styled.
 
-**Print:** The PDF report is a separate, print-safe sheet. It uses DejaVu Sans for body text and DejaVu Sans Mono for figures because those faces are available to dompdf; it does not load the screen web fonts. Keep the print sheet's greys and rules self-contained.
+**Print:** The PDF report is a separate, print-safe sheet. It uses DejaVu Sans for body text and DejaVu Sans Mono for figures because those faces are available to dompdf; it does not load the screen web fonts. Keep the print sheet's greys and rules self-contained. The print ramp is 9.5px labels/mono, 10.5px body, 13px report title, and 15px/17px agency headings; the category report uses 12px body, 18px/20px headings, and 11px address text.
 
 ### Hierarchy
 - **Display** (700, clamp(24px, 2.4vw, 31px), 1.1, -0.02em): page titles such as "Monev Anggaran" and "Transaksi Keuangan".

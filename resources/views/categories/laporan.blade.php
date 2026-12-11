@@ -17,6 +17,15 @@
     </style>
 </head>
 <body>
+    @php
+        $bulanIndonesia = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $sekarang = now();
+        $tanggalCetak = $sekarang->format('d').' '.$bulanIndonesia[(int) $sekarang->format('n')].' '.$sekarang->format('Y H:i');
+    @endphp
 
     <table class="header-table">
         <tr>
@@ -37,7 +46,7 @@
     <div class="judul-laporan">
         <h3 style="margin:0; text-transform: uppercase; text-decoration: underline;">Laporan Anggaran per Pos Kegiatan</h3>
         <p style="margin:5px 0;">Rekapitulasi Pagu, Realisasi, dan Sisa Anggaran</p>
-        <small>Dicetak pada: {{ date('d F Y H:i') }}</small>
+        <small>Dicetak pada: {{ $tanggalCetak }}</small>
     </div>
 
     <table class="data-table">
@@ -74,7 +83,7 @@
                 <td class="text-end">{{ number_format($totalBudgetPos - $totalRealisasi, 0, ',', '.') }}</td>
                 <td></td>
             </tr>
-            <tr style="font-weight: bold; background-color: #e8f5e9;">
+            <tr style="font-weight: bold; background-color: #f7f7f6;">
                 <td colspan="2" class="text-end">TOTAL PAGU KANTOR (DANA MASUK)</td>
                 <td class="text-end">{{ number_format($totalPagu, 0, ',', '.') }}</td>
                 <td colspan="3"></td>

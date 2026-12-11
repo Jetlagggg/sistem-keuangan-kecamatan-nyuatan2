@@ -2,19 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TransactionFilterRequest;
 use App\Models\ActivityLog;
 use App\Models\BudgetStage;
-use App\Models\Category;
 use App\Models\Transaction;
+use App\Support\BudgetGuard;
 use App\Support\DashboardCache;
+use App\Support\LaporanSpreadsheet;
+use App\Support\LedgerBalance;
+use App\Support\LikeFilter;
+use App\Support\ReportBalance;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
-    public function index(Request $request)
+    public function index(TransactionFilterRequest $request)
     {
         $transactions = $this->filteredQuery($request)
             ->latest()
@@ -31,12 +35,17 @@ class TransactionController extends Controller
         $jumlahPending = $stats['pending_count'];
 
         $categories = DashboardCache::pos(approvedOnly: false);
-        $stages = BudgetStage::orderBy('id', 'desc')->get();
+        $stages = BudgetStage::withSum(
+            ['transactions as komitmen' => fn ($query) => $query->where('jenis', 'keluar')->committed()],
+            'nominal'
+        )->orderBy('id', 'desc')->get();
+
+        $saldoMap = LedgerBalance::forPage($transactions->getCollection(), $request);
 
         return view('transactions.index', compact(
             'transactions', 'categories', 'stages',
             'paguGlobal', 'totalKeluar', 'saldoAkhir',
-            'totalPending', 'jumlahPending'
+            'totalPending', 'jumlahPending', 'saldoMap'
         ));
     }
 
@@ -69,6 +78,7 @@ class TransactionController extends Controller
                 'jenis' => 'keluar',
                 'status' => $approved ? Transaction::STATUS_DISETUJUI : Transaction::STATUS_DRAFT,
                 'verified_by' => $approved ? $request->user()->id : null,
+                'verified_by_name' => $approved ? $request->user()->name : null,
                 'verified_at' => $approved ? now() : null,
             ]);
         });
@@ -98,16 +108,32 @@ class TransactionController extends Controller
         $nominal = $this->parseNominal($request->nominal);
 
         DB::transaction(function () use ($request, $transaction, $nominal) {
-            $this->guardBudget($nominal, (int) $request->category_id, (int) $request->budget_stage_id, $transaction);
+            $locked = Transaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
 
-            $transaction->update([
+            if (! $request->user()->can('update', $locked)) {
+                abort(403);
+            }
+
+            $this->guardBudget($nominal, (int) $request->category_id, (int) $request->budget_stage_id, $locked);
+
+            $attributes = [
                 'tanggal' => $request->tanggal,
                 'category_id' => $request->category_id,
                 'budget_stage_id' => $request->budget_stage_id,
                 'nominal' => $nominal,
                 'penerima' => $request->penerima,
                 'keterangan' => $request->keterangan,
-            ]);
+            ];
+
+            if ($request->user()->isAdmin() && ! $locked->isDraft()) {
+                $attributes['status'] = Transaction::STATUS_DRAFT;
+                $attributes['verified_by'] = null;
+                $attributes['verified_by_name'] = null;
+                $attributes['verified_at'] = null;
+                $attributes['rejection_reason'] = null;
+            }
+
+            $locked->update($attributes);
         });
 
         ActivityLog::record('update', 'transactions', $transaction->id, 'Mengubah transaksi');
@@ -128,15 +154,112 @@ class TransactionController extends Controller
             ->with('success', 'Transaksi dihapus!');
     }
 
+    public function bulkVerify(Request $request)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'exists:transactions,id'],
+        ]);
+
+        $approved = DB::transaction(function () use ($request, $data) {
+            $transactions = Transaction::whereIn('id', $data['ids'])->lockForUpdate()->get();
+            $count = 0;
+
+            foreach ($transactions as $transaction) {
+                if (! $transaction->isDraft()) {
+                    continue;
+                }
+
+                $transaction->update([
+                    'status' => Transaction::STATUS_DISETUJUI,
+                    'verified_by' => $request->user()->id,
+                    'verified_by_name' => $request->user()->name,
+                    'verified_at' => now(),
+                    'rejection_reason' => null,
+                ]);
+
+                ActivityLog::record('update', 'transactions', $transaction->id, 'Menyetujui transaksi (massal)');
+                $count++;
+            }
+
+            return $count;
+        });
+
+        if ($approved === 0) {
+            return back()->with('error', 'Tidak ada transaksi menunggu verifikasi pada pilihan tersebut.');
+        }
+
+        return back()->with('success', $approved.' transaksi disetujui.');
+    }
+
+    public function bulkReject(Request $request)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'exists:transactions,id'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $rejected = DB::transaction(function () use ($request, $data) {
+            $transactions = Transaction::whereIn('id', $data['ids'])->lockForUpdate()->get();
+            $count = 0;
+
+            foreach ($transactions as $transaction) {
+                if (! $transaction->isDraft()) {
+                    continue;
+                }
+
+                $transaction->update([
+                    'status' => Transaction::STATUS_DITOLAK,
+                    'verified_by' => $request->user()->id,
+                    'verified_by_name' => $request->user()->name,
+                    'verified_at' => now(),
+                    'rejection_reason' => $data['reason'],
+                ]);
+
+                ActivityLog::record('update', 'transactions', $transaction->id, 'Menolak transaksi (massal)');
+                $count++;
+            }
+
+            return $count;
+        });
+
+        if ($rejected === 0) {
+            return back()->with('error', 'Tidak ada transaksi menunggu verifikasi pada pilihan tersebut.');
+        }
+
+        return back()->with('success', $rejected.' transaksi ditolak.');
+    }
+
     public function verify(Request $request, Transaction $transaction)
     {
         $this->authorize('verify', $transaction);
 
-        $transaction->update([
-            'status' => Transaction::STATUS_DISETUJUI,
-            'verified_by' => $request->user()->id,
-            'verified_at' => now(),
-        ]);
+        $verified = DB::transaction(function () use ($request, $transaction) {
+            $locked = Transaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isDraft()) {
+                return false;
+            }
+
+            $locked->update([
+                'status' => Transaction::STATUS_DISETUJUI,
+                'verified_by' => $request->user()->id,
+                'verified_by_name' => $request->user()->name,
+                'verified_at' => now(),
+                'rejection_reason' => null,
+            ]);
+
+            return true;
+        });
+
+        if (! $verified) {
+            return back()->with('error', 'Hanya transaksi menunggu verifikasi yang dapat disetujui.');
+        }
 
         ActivityLog::record('update', 'transactions', $transaction->id, 'Menyetujui transaksi');
 
@@ -147,39 +270,53 @@ class TransactionController extends Controller
     {
         $this->authorize('verify', $transaction);
 
-        $transaction->update([
-            'status' => Transaction::STATUS_DITOLAK,
-            'verified_by' => $request->user()->id,
-            'verified_at' => now(),
+        $request->validate([
+            'reason' => 'nullable|string|max:500',
         ]);
+
+        $rejected = DB::transaction(function () use ($request, $transaction) {
+            $locked = Transaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isDraft()) {
+                return false;
+            }
+
+            $locked->update([
+                'status' => Transaction::STATUS_DITOLAK,
+                'verified_by' => $request->user()->id,
+                'verified_by_name' => $request->user()->name,
+                'verified_at' => now(),
+                'rejection_reason' => $request->reason,
+            ]);
+
+            return true;
+        });
+
+        if (! $rejected) {
+            return back()->with('error', 'Hanya transaksi menunggu verifikasi yang dapat ditolak.');
+        }
 
         ActivityLog::record('update', 'transactions', $transaction->id, 'Menolak transaksi');
 
         return back()->with('success', 'Transaksi ditolak.');
     }
 
-    public function cetak(Request $request)
+    public function cetak(TransactionFilterRequest $request)
     {
         $transactions = $this->filteredQuery($request, approvedOnly: true)->oldest()->get();
 
-        $totalKeluar = $transactions->where('jenis', 'keluar')->sum('nominal');
+        $balance = ReportBalance::for($request);
 
         if ($request->filled('budget_stage_id')) {
             $gu = BudgetStage::find($request->budget_stage_id);
-            $totalMasuk = $gu ? $gu->nominal : 0;
             $judulLaporan = 'Laporan Transaksi - '.($gu ? $gu->nama_tahap : '');
         } else {
-            $totalMasuk = BudgetStage::sum('nominal');
             $judulLaporan = 'Laporan Transaksi Keuangan (Semua Dana)';
         }
 
-        $saldoAkhir = $totalMasuk - $totalKeluar;
-
         $pdf = Pdf::loadView('transactions.cetak', compact(
             'transactions',
-            'totalMasuk',
-            'totalKeluar',
-            'saldoAkhir',
+            'balance',
             'judulLaporan'
         ));
 
@@ -188,35 +325,22 @@ class TransactionController extends Controller
         return $pdf->stream('laporan-transaksi.pdf');
     }
 
-    public function export(Request $request)
+    public function export(TransactionFilterRequest $request)
+    {
+        $transactions = $this->filteredQuery($request)->oldest()->get();
+
+        $spreadsheet = LaporanSpreadsheet::transaksi($transactions, withStatus: true);
+
+        return LaporanSpreadsheet::download($spreadsheet, 'laporan-transaksi-'.now()->format('Ymd-His').'.xlsx');
+    }
+
+    public function exportOfficial(TransactionFilterRequest $request)
     {
         $transactions = $this->filteredQuery($request, approvedOnly: true)->oldest()->get();
 
-        $filename = 'laporan-transaksi-'.now()->format('Ymd-His').'.csv';
+        $spreadsheet = LaporanSpreadsheet::transaksi($transactions);
 
-        return response()->streamDownload(function () use ($transactions) {
-            $out = fopen('php://output', 'w');
-
-            fwrite($out, "\xEF\xBB\xBF");
-
-            fputcsv($out, ['No', 'Tanggal', 'Sumber Dana', 'Pos Kegiatan', 'Uraian', 'Penerima', 'Nominal (Rp)'], ';');
-
-            foreach ($transactions as $i => $t) {
-                fputcsv($out, [
-                    $i + 1,
-                    $t->tanggal?->format('d/m/Y'),
-                    $t->budgetStage->nama_tahap ?? 'Non-GU',
-                    $t->category->nama ?? 'Umum',
-                    $t->keterangan,
-                    $t->penerima,
-                    $t->nominal,
-                ], ';');
-            }
-
-            fputcsv($out, ['', '', '', '', '', 'TOTAL', $transactions->where('jenis', 'keluar')->sum('nominal')], ';');
-
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return LaporanSpreadsheet::download($spreadsheet, 'laporan-transaksi-resmi-'.now()->format('Ymd-His').'.xlsx');
     }
 
     private function filteredQuery(Request $request, bool $approvedOnly = false)
@@ -230,10 +354,10 @@ class TransactionController extends Controller
         }
 
         if ($request->filled('keyword')) {
-            $keyword = $this->escapeLike($request->keyword);
-            $query->where(function ($q) use ($keyword) {
-                $q->where('keterangan', 'like', '%'.$keyword.'%')
-                    ->orWhere('penerima', 'like', '%'.$keyword.'%');
+            $pattern = LikeFilter::pattern((string) $request->input('keyword'));
+            $query->where(function ($q) use ($pattern) {
+                $q->whereRaw("keterangan LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("penerima LIKE ? ESCAPE '!'", [$pattern]);
             });
         }
 
@@ -257,44 +381,8 @@ class TransactionController extends Controller
         return (int) preg_replace('/[^0-9]/', '', $value);
     }
 
-    // Netralkan wildcard LIKE agar pencarian aman (bukan % atau _ liar).
-    private function escapeLike(string $value): string
-    {
-        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
-    }
-
-    // Cegah pengeluaran melebihi sisa pagu pos dan sisa dana tahap.
     private function guardBudget(int $nominal, int $categoryId, int $stageId, ?Transaction $existing = null): void
     {
-        if ($nominal < 1) {
-            throw ValidationException::withMessages(['nominal' => 'Nominal harus lebih dari 0.']);
-        }
-
-        $category = Category::whereKey($categoryId)->lockForUpdate()->firstOrFail();
-        $stage = BudgetStage::whereKey($stageId)->lockForUpdate()->firstOrFail();
-
-        $categoryUsed = Transaction::where('category_id', $categoryId)
-            ->where('jenis', 'keluar')
-            ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
-            ->sum('nominal');
-        $sisaPos = $category->budget - $categoryUsed;
-
-        $stageUsed = Transaction::where('budget_stage_id', $stageId)
-            ->where('jenis', 'keluar')
-            ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
-            ->sum('nominal');
-        $sisaStage = $stage->nominal - $stageUsed;
-
-        if ($nominal > $sisaPos) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Melebihi sisa pagu Pos "'.$category->nama.'". Sisa: Rp '.number_format($sisaPos, 0, ',', '.'),
-            ]);
-        }
-
-        if ($nominal > $sisaStage) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Melebihi sisa dana tahap "'.$stage->nama_tahap.'". Sisa: Rp '.number_format($sisaStage, 0, ',', '.'),
-            ]);
-        }
+        BudgetGuard::ensure($nominal, $categoryId, $stageId, $existing);
     }
 }

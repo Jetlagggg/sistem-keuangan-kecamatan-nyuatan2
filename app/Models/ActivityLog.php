@@ -10,6 +10,8 @@ class ActivityLog extends Model
 {
     protected $fillable = [
         'user_id',
+        'actor_name',
+        'actor_role',
         'action',
         'table_name',
         'record_id',
@@ -25,8 +27,12 @@ class ActivityLog extends Model
 
     public static function record(string $action, string $table, ?int $recordId, string $description): self
     {
+        $actor = auth()->user();
+
         return static::create([
             'user_id' => auth()->id(),
+            'actor_name' => $actor instanceof User ? $actor->name : null,
+            'actor_role' => $actor instanceof User ? $actor->role : null,
             'action' => $action,
             'table_name' => $table,
             'record_id' => $recordId,

@@ -19,7 +19,7 @@ class TransactionPolicy
 
     public function update(User $user, Transaction $transaction): bool
     {
-        return $user->canManage();
+        return $user->isAdmin() || ($user->canManage() && $transaction->isDraft());
     }
 
     public function delete(User $user, Transaction $transaction): bool

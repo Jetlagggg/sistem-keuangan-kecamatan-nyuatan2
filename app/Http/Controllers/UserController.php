@@ -50,6 +50,9 @@ class UserController extends Controller
 
         if (empty($data['password'])) {
             unset($data['password']);
+        } else {
+            $data['failed_login_attempts'] = 0;
+            $data['locked_until'] = null;
         }
 
         if ($user->isAdmin() && $data['role'] !== User::ROLE_ADMIN && User::where('role', User::ROLE_ADMIN)->count() <= 1) {

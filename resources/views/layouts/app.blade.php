@@ -35,12 +35,12 @@
             <div class="collapse navbar-collapse" id="navMain">
                 <div class="masthead-nav">
                     <nav class="mainnav" aria-label="Navigasi utama">
-                        <a href="{{ route('transactions.index') }}" class="{{ request()->routeIs('transactions.*') ? 'active' : '' }}">Transaksi</a>
-                        <a href="{{ route('categories.index') }}" class="{{ request()->routeIs('categories.*', 'budget.*') ? 'active' : '' }}">Anggaran</a>
-                        <a href="{{ route('activity-logs.index') }}" class="{{ request()->routeIs('activity-logs.*') ? 'active' : '' }}">Riwayat</a>
+                        <a href="{{ route('transactions.index') }}" class="{{ request()->routeIs('transactions.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('transactions.*') ? 'page' : 'false' }}">Transaksi</a>
+                        <a href="{{ route('categories.index') }}" class="{{ request()->routeIs('categories.*', 'budget.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('categories.*', 'budget.*') ? 'page' : 'false' }}">Anggaran</a>
+                        <a href="{{ route('activity-logs.index') }}" class="{{ request()->routeIs('activity-logs.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('activity-logs.*') ? 'page' : 'false' }}">Riwayat</a>
                         @if(auth()->user()->isAdmin())
-                        <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'active' : '' }}">Pengguna</a>
-                        <a href="{{ route('arsip.index') }}" class="{{ request()->routeIs('arsip.*') ? 'active' : '' }}">Arsip</a>
+                        <a href="{{ route('users.index') }}" class="{{ request()->routeIs('users.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('users.*') ? 'page' : 'false' }}">Pengguna</a>
+                        <a href="{{ route('arsip.index') }}" class="{{ request()->routeIs('arsip.*') ? 'active' : '' }}" aria-current="{{ request()->routeIs('arsip.*') ? 'page' : 'false' }}">Arsip</a>
                         @endif
                     </nav>
                     <div class="masthead-actions">
@@ -55,7 +55,7 @@
                         <a href="{{ route('profile.edit') }}" class="user-link" title="Profil saya">
                             <i class="fa-regular fa-user" aria-hidden="true"></i>
                             <span>{{ auth()->user()->name }}</span>
-                            <span class="role">{{ ucfirst(auth()->user()->role) }}</span>
+                            <span class="role">{{ auth()->user()->roleLabel() }}</span>
                         </a>
                         <form action="{{ route('logout') }}" method="POST">
                             @csrf
@@ -85,6 +85,29 @@
             if (e.target && e.target.classList.contains('input-rupiah')) {
                 let val = e.target.value.replace(/[^0-9]/g, '');
                 e.target.value = val ? new Intl.NumberFormat('id-ID').format(val) : '';
+            }
+        });
+
+        document.querySelectorAll('form[data-submit-once]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                const button = event.submitter || form.querySelector('[type="submit"]');
+                if (! button) {
+                    return;
+                }
+                if (button.dataset.submitting === '1') {
+                    event.preventDefault();
+                    return;
+                }
+                button.dataset.submitting = '1';
+                button.setAttribute('aria-busy', 'true');
+                setTimeout(function () { button.disabled = true; }, 0);
+            });
+        });
+
+        document.querySelectorAll('form[data-open-on-error]').forEach(function (form) {
+            const modal = form.closest('.modal');
+            if (modal && window.bootstrap) {
+                bootstrap.Modal.getOrCreateInstance(modal).show();
             }
         });
     </script>

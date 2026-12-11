@@ -15,7 +15,7 @@
             <a href="{{ route('categories.laporan') }}" target="_blank" class="btn btn-secondary">
                 <i class="fa-solid fa-file-pdf me-1" aria-hidden="true"></i> Laporan Pos
             </a>
-            <a href="{{ route('categories.laporan.csv') }}" class="btn btn-secondary">
+            <a href="{{ route('categories.laporan.xlsx') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-file-excel me-1" aria-hidden="true"></i> Excel
             </a>
             @can('create', App\Models\Category::class)
@@ -56,16 +56,6 @@
         <a href="{{ route('transactions.index', ['status' => 'draft']) }}" class="btn btn-sm btn-primary">Verifikasi</a>
     </div>
     @endif
-
-    <section class="sheet" aria-labelledby="tren-title">
-        <div class="sheet-head">
-            <h2 class="sheet-title" id="tren-title">Tren Realisasi Bulanan</h2>
-            <span class="sheet-meta">Tahun {{ $trenTahun }}</span>
-        </div>
-        <div class="sheet-body">
-            <canvas id="grafikTren" height="80" role="img" aria-label="Grafik realisasi pengeluaran per bulan tahun {{ $trenTahun }}"></canvas>
-        </div>
-    </section>
 
     <section class="sheet" aria-labelledby="riwayat-title">
         <div class="sheet-head">
@@ -194,8 +184,10 @@
 
         <div class="modal fade" id="editModal{{ $category->id }}" tabindex="-1" aria-labelledby="editModalLabel{{ $category->id }}" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
-                <form action="{{ route('categories.update', $category->id) }}" method="POST">
+                <form action="{{ route('categories.update', $category->id) }}" method="POST" data-submit-once
+                    @if($errors->any() && old('_form') === 'category-edit-'.$category->id) data-open-on-error @endif>
                     @csrf @method('PUT')
+                    <input type="hidden" name="_form" value="category-edit-{{ $category->id }}">
                     <div class="modal-content">
                         <div class="modal-header">
                             <h2 class="modal-title" id="editModalLabel{{ $category->id }}">Edit Pos Anggaran</h2>
@@ -204,12 +196,18 @@
                         <div class="modal-body">
                             <div class="mb-3">
                                 <label class="form-label" for="nama{{ $category->id }}">Nama Pos Kegiatan</label>
-                                <input type="text" id="nama{{ $category->id }}" name="nama" class="form-control" value="{{ $category->nama }}" required>
+                                <input type="text" id="nama{{ $category->id }}" name="nama" class="form-control" value="{{ old('_form') === 'category-edit-'.$category->id ? old('nama') : $category->nama }}" required>
+                                @if(old('_form') === 'category-edit-'.$category->id)
+                                @include('partials.field-error', ['name' => 'nama', 'id' => 'nama-'.$category->id.'-error'])
+                                @endif
                             </div>
                             <div class="mb-3">
                                 <label class="form-label" for="budget{{ $category->id }}">Pagu Anggaran (Rp)</label>
-                                <input type="text" id="budget{{ $category->id }}" name="budget" class="form-control input-rupiah" value="{{ number_format($category->budget, 0, ',', '.') }}" required>
+                                <input type="text" id="budget{{ $category->id }}" name="budget" class="form-control input-rupiah" value="{{ old('_form') === 'category-edit-'.$category->id ? old('budget') : number_format($category->budget, 0, ',', '.') }}" required>
                                 <small class="form-hint">Total dana maksimal untuk pos ini.</small>
+                                @if(old('_form') === 'category-edit-'.$category->id)
+                                @include('partials.field-error', ['name' => 'budget', 'id' => 'budget-'.$category->id.'-error'])
+                                @endif
                             </div>
                         </div>
                         <div class="modal-footer">
@@ -228,10 +226,44 @@
         @endforelse
     </div>
 
+    <section class="sheet" aria-labelledby="tren-title">
+        <div class="sheet-head">
+            <h2 class="sheet-title" id="tren-title">Tren Realisasi Bulanan</h2>
+            <span class="sheet-meta">Tahun {{ $trenTahun }}</span>
+        </div>
+        <div class="sheet-body">
+            <canvas id="grafikTren" height="80" role="img" aria-label="Grafik realisasi pengeluaran per bulan tahun {{ $trenTahun }}"></canvas>
+            <details class="chart-data mt-3">
+                <summary>Lihat data tren</summary>
+                <div class="table-responsive">
+                    <table class="table-ledger">
+                        <caption class="visually-hidden">Realisasi pengeluaran per bulan tahun {{ $trenTahun }}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Bulan</th>
+                                <th scope="col" class="num">Realisasi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($trenLabels as $index => $label)
+                            <tr>
+                                <td>{{ $label }}</td>
+                                <td class="num">Rp {{ number_format($trenData[$index], 0, ',', '.') }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </div>
+    </section>
+
     <div class="modal fade" id="createModal" tabindex="-1" aria-labelledby="createModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <form action="{{ route('categories.store') }}" method="POST">
+            <form action="{{ route('categories.store') }}" method="POST" data-submit-once
+                @if($errors->any() && old('_form') === 'category-create') data-open-on-error @endif>
                 @csrf
+                <input type="hidden" name="_form" value="category-create">
                 <div class="modal-content">
                     <div class="modal-header">
                         <h2 class="modal-title" id="createModalLabel">Buat Pos Kegiatan Baru</h2>
@@ -240,12 +272,18 @@
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label" for="namaPosBaru">Nama Pos Kegiatan</label>
-                            <input type="text" id="namaPosBaru" name="nama" class="form-control" placeholder="Contoh: Belanja ATK" required>
+                            <input type="text" id="namaPosBaru" name="nama" class="form-control" placeholder="Contoh: Belanja ATK" value="{{ old('_form') === 'category-create' ? old('nama') : '' }}" required>
+                            @if(old('_form') === 'category-create')
+                            @include('partials.field-error', ['name' => 'nama', 'id' => 'namaPosBaru-error'])
+                            @endif
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="paguPosBaru">Alokasi Pagu (Rp)</label>
-                            <input type="text" id="paguPosBaru" name="budget" class="form-control input-rupiah" placeholder="0" required>
+                            <input type="text" id="paguPosBaru" name="budget" class="form-control input-rupiah" placeholder="0" value="{{ old('_form') === 'category-create' ? old('budget') : '' }}" required>
                             <small class="form-hint">Total dana yang dialokasikan untuk pos ini.</small>
+                            @if(old('_form') === 'category-create')
+                            @include('partials.field-error', ['name' => 'budget', 'id' => 'paguPosBaru-error'])
+                            @endif
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -274,7 +312,7 @@
                 const styles = getComputedStyle(root);
 
                 return {
-                    red: rgb(styles.getPropertyValue('--red')),
+                    blue: rgb(styles.getPropertyValue('--focus')),
                     muted: rgb(styles.getPropertyValue('--muted')),
                     rule: rgb(styles.getPropertyValue('--rule')),
                 };
@@ -288,8 +326,8 @@
                     datasets: [{
                         label: 'Realisasi (Rp)',
                         data: @json($trenData),
-                        backgroundColor: colors.red,
-                        borderColor: colors.red,
+                        backgroundColor: colors.blue,
+                        borderColor: colors.blue,
                         borderWidth: 1,
                         borderRadius: 0,
                         maxBarThickness: 28,
@@ -326,8 +364,8 @@
 
             document.addEventListener('themechange', function () {
                 const next = chartColors();
-                chart.data.datasets[0].backgroundColor = next.red;
-                chart.data.datasets[0].borderColor = next.red;
+                chart.data.datasets[0].backgroundColor = next.blue;
+                chart.data.datasets[0].borderColor = next.blue;
                 chart.options.scales.x.ticks.color = next.muted;
                 chart.options.scales.x.border.color = next.rule;
                 chart.options.scales.y.ticks.color = next.muted;

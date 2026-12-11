@@ -9,7 +9,7 @@
             <p class="page-sub">Perbarui nama, email, dan kata sandi akun yang dipakai untuk masuk ke buku kas.</p>
         </div>
         <div class="page-actions">
-            <span class="tag {{ $user->role === 'admin' ? 'tag-solid' : 'tag-muted' }}">{{ $user->role }}</span>
+            <span class="tag {{ $user->role === 'admin' ? 'tag-solid' : 'tag-muted' }}">{{ $user->roleLabel() }}</span>
         </div>
     </div>
 

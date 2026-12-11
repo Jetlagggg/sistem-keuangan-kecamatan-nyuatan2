@@ -75,4 +75,13 @@ class User extends Authenticatable
     {
         return $this->locked_until !== null && now()->lt($this->locked_until);
     }
+
+    public function roleLabel(): string
+    {
+        return match ($this->role) {
+            self::ROLE_ADMIN => 'Admin',
+            self::ROLE_BENDAHARA => 'Bendahara',
+            default => 'Pemantau',
+        };
+    }
 }

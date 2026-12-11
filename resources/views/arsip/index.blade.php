@@ -9,14 +9,14 @@
             <p class="page-sub">Data yang dihapus tidak langsung hilang. Pulihkan untuk mengembalikannya, atau hapus permanen bila sudah tidak diperlukan.</p>
         </div>
         <div class="page-actions">
-            <span class="meta-line">{{ $transactions->count() + $categories->count() + $stages->count() }} arsip</span>
+            <span class="meta-line">{{ $transactions->total() + $categories->total() + $stages->total() }} arsip</span>
         </div>
     </div>
 
     <section class="sheet" aria-labelledby="arsip-transaksi">
         <div class="sheet-head">
             <h2 class="sheet-title" id="arsip-transaksi">Transaksi Terarsip</h2>
-            <span class="sheet-meta">{{ $transactions->count() }} baris</span>
+            <span class="sheet-meta">{{ $transactions->total() }} baris</span>
         </div>
         <div class="table-responsive">
             <table class="table-ledger">
@@ -60,12 +60,13 @@
                 </tbody>
             </table>
         </div>
+        <div class="mt-3">{{ $transactions->links() }}</div>
     </section>
 
     <section class="sheet" aria-labelledby="arsip-pos">
         <div class="sheet-head">
             <h2 class="sheet-title" id="arsip-pos">Pos Kegiatan Terarsip</h2>
-            <span class="sheet-meta">{{ $categories->count() }} baris</span>
+            <span class="sheet-meta">{{ $categories->total() }} baris</span>
         </div>
         <div class="table-responsive">
             <table class="table-ledger">
@@ -102,12 +103,13 @@
                 </tbody>
             </table>
         </div>
+        <div class="mt-3">{{ $categories->links() }}</div>
     </section>
 
     <section class="sheet" aria-labelledby="arsip-dana">
         <div class="sheet-head">
             <h2 class="sheet-title" id="arsip-dana">Dana (UP/GU) Terarsip</h2>
-            <span class="sheet-meta">{{ $stages->count() }} baris</span>
+            <span class="sheet-meta">{{ $stages->total() }} baris</span>
         </div>
         <div class="table-responsive">
             <table class="table-ledger">
@@ -144,5 +146,6 @@
                 </tbody>
             </table>
         </div>
+        <div class="mt-3">{{ $stages->links() }}</div>
     </section>
 @endsection

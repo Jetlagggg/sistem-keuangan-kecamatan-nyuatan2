@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Illuminate\Support\Carbon $tanggal
  * @property int $nominal
  * @property string $status
+ * @property string|null $rejection_reason
+ * @property string|null $verified_by_name
  * @property \Illuminate\Support\Carbon|null $verified_at
  */
 class Transaction extends Model
@@ -43,7 +45,9 @@ class Transaction extends Model
         'jenis',
         'status',
         'verified_by',
+        'verified_by_name',
         'verified_at',
+        'rejection_reason',
     ];
 
     protected function casts(): array
@@ -73,6 +77,11 @@ class Transaction extends Model
     public function scopeApproved(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_DISETUJUI);
+    }
+
+    public function scopeCommitted(Builder $query): Builder
+    {
+        return $query->whereIn('status', [self::STATUS_DRAFT, self::STATUS_DISETUJUI]);
     }
 
     public function isDraft(): bool

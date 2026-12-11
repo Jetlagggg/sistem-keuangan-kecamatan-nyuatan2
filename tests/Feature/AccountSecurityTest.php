@@ -51,6 +51,42 @@ class AccountSecurityTest extends TestCase
         $this->assertNull($user->fresh()->locked_until);
     }
 
+    public function test_locked_account_does_not_reveal_existence_when_password_is_wrong(): void
+    {
+        $locked = User::factory()->create([
+            'locked_until' => now()->addMinutes(10),
+        ]);
+
+        $this->from('/login')->post('/login', [
+            'email' => $locked->email,
+            'password' => 'salah-sekali',
+        ])->assertSessionHas('error', 'Email atau Password salah!');
+
+        $this->from('/login')->post('/login', [
+            'email' => 'tidak-ada@example.com',
+            'password' => 'salah-sekali',
+        ])->assertSessionHas('error', 'Email atau Password salah!');
+    }
+
+    public function test_admin_password_reset_clears_lockout(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $user = User::factory()->bendahara()->create([
+            'failed_login_attempts' => 4,
+            'locked_until' => now()->addMinutes(10),
+        ]);
+
+        $this->actingAs($admin)->put(route('users.update', $user), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'password' => 'PasswordBaru123',
+            'role' => $user->role,
+        ])->assertRedirect(route('users.index'));
+
+        $this->assertNull($user->fresh()->locked_until);
+        $this->assertSame(0, $user->fresh()->failed_login_attempts);
+    }
+
     public function test_weak_password_is_rejected_when_creating_user(): void
     {
         $admin = User::factory()->admin()->create();

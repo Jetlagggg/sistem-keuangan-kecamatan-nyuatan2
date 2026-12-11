@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -34,6 +35,31 @@ class CategoryTest extends TestCase
         $this->assertDatabaseHas('categories', [
             'nama' => 'Pos Besar',
             'budget' => 1500000,
+        ]);
+    }
+
+    public function test_category_budget_cannot_be_lowered_below_committed_spending(): void
+    {
+        $bendahara = User::factory()->bendahara()->create();
+        $category = Category::factory()->create(['budget' => 1_000_000]);
+
+        Transaction::factory()->create([
+            'category_id' => $category->id,
+            'nominal' => 800_000,
+            'status' => Transaction::STATUS_DISETUJUI,
+        ]);
+
+        $this->actingAs($bendahara)
+            ->from(route('categories.index'))
+            ->put(route('categories.update', $category), [
+                'nama' => $category->nama,
+                'budget' => '100.000',
+            ])
+            ->assertSessionHasErrors('budget');
+
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id,
+            'budget' => 1_000_000,
         ]);
     }
 

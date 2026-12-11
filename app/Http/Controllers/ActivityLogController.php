@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\LikeFilter;
 use Illuminate\Http\Request;
 
 class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
+        $this->authorize('viewAny', ActivityLog::class);
+
         $query = ActivityLog::with('user');
 
         if ($request->filled('user_id')) {
@@ -33,8 +36,8 @@ class ActivityLogController extends Controller
         }
 
         if ($request->filled('keyword')) {
-            $keyword = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $request->keyword);
-            $query->where('description', 'like', '%'.$keyword.'%');
+            $pattern = LikeFilter::pattern((string) $request->input('keyword'));
+            $query->whereRaw("description LIKE ? ESCAPE '!'", [$pattern]);
         }
 
         $logs = $query->latest()->paginate(50)->withQueryString();

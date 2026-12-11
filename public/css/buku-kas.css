@@ -199,7 +199,7 @@ textarea {
 
 .brand-text span {
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: .1em;
     text-transform: uppercase;
     color: var(--muted);
@@ -208,7 +208,7 @@ textarea {
 .masthead-meta {
     margin-left: auto;
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 10.5px;
     letter-spacing: .09em;
     text-transform: uppercase;
     color: var(--muted);
@@ -338,7 +338,7 @@ textarea {
 
 .user-link .role {
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10.5px;
     letter-spacing: .06em;
     text-transform: uppercase;
     color: var(--muted);
@@ -363,7 +363,7 @@ textarea {
     justify-content: space-between;
     gap: 16px;
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: .08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -467,7 +467,7 @@ textarea {
 
 .summary-label {
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: .12em;
     text-transform: uppercase;
     color: var(--muted);
@@ -544,7 +544,7 @@ textarea {
 
 .sheet-meta {
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: .05em;
     color: var(--muted);
     text-align: right;
@@ -599,7 +599,7 @@ textarea {
     padding: 8px 14px;
     border-bottom: 1px solid var(--ink);
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     font-weight: 500;
     letter-spacing: .1em;
     text-transform: uppercase;
@@ -688,7 +688,7 @@ textarea {
     display: block;
     margin-top: 3px;
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 10.5px;
     letter-spacing: .02em;
     color: var(--muted);
 }
@@ -696,7 +696,7 @@ textarea {
 .table-ledger .case {
     text-transform: uppercase;
     letter-spacing: .04em;
-    font-size: 10px;
+    font-size: 10.5px;
     font-family: var(--mono);
 }
 
@@ -716,7 +716,7 @@ textarea {
     padding: 2px 6px;
     border: 1px solid var(--rule);
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10.5px;
     font-weight: 500;
     letter-spacing: .07em;
     text-transform: uppercase;
@@ -751,7 +751,7 @@ textarea {
     border: 2px double var(--red);
     color: var(--red);
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     letter-spacing: .18em;
     text-transform: uppercase;
@@ -793,7 +793,7 @@ textarea {
 
 .pos-index {
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: .08em;
     color: var(--muted);
     white-space: nowrap;
@@ -870,7 +870,7 @@ textarea {
 
 .pos-percent {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 500;
     color: var(--muted);
     white-space: nowrap;
@@ -882,7 +882,7 @@ textarea {
 
 .pos-note {
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: .04em;
     color: var(--muted);
 }
@@ -904,7 +904,7 @@ textarea {
     display: block;
     margin-bottom: 4px;
     font-family: var(--mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     font-weight: 500;
     letter-spacing: .1em;
     text-transform: uppercase;
@@ -1353,7 +1353,7 @@ textarea.form-control {
     display: block;
     margin-top: 2px;
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10.5px;
     font-weight: 400;
     letter-spacing: .09em;
     text-transform: uppercase;
@@ -1385,7 +1385,7 @@ textarea.form-control {
     padding: 12px 22px;
     border-top: 1px solid var(--rule);
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10.5px;
     letter-spacing: .07em;
     text-transform: uppercase;
     color: var(--muted);
@@ -1395,7 +1395,7 @@ textarea.form-control {
     margin-top: 14px;
     text-align: center;
     font-family: var(--mono);
-    font-size: 9px;
+    font-size: 10.5px;
     letter-spacing: .08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -1487,7 +1487,7 @@ textarea.form-control {
 
 .ledger-note h3 {
     margin: 0;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     letter-spacing: .12em;
     text-transform: uppercase;
@@ -1515,7 +1515,7 @@ textarea.form-control {
 
 .meta-line {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 10.5px;
     letter-spacing: .05em;
     color: var(--muted);
 }
@@ -1711,6 +1711,18 @@ textarea.form-control {
         flex-direction: column;
         align-items: flex-start;
         gap: 2px;
+    }
+}
+
+@media (pointer: coarse) {
+    .btn-icon,
+    .navbar-toggler {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .tag {
+        padding: 4px 8px;
     }
 }
 

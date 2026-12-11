@@ -6,6 +6,9 @@ use App\Models\ActivityLog;
 use App\Models\BudgetStage;
 use App\Models\Category;
 use App\Models\Transaction;
+use App\Support\BudgetGuard;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TrashController extends Controller
 {
@@ -16,11 +19,18 @@ class TrashController extends Controller
         $transactions = Transaction::onlyTrashed()
             ->with(['category', 'budgetStage'])
             ->latest('deleted_at')
-            ->get();
+            ->paginate(25, ['*'], 'transactions_page')
+            ->withQueryString();
 
-        $categories = Category::onlyTrashed()->latest('deleted_at')->get();
+        $categories = Category::onlyTrashed()
+            ->latest('deleted_at')
+            ->paginate(25, ['*'], 'categories_page')
+            ->withQueryString();
 
-        $stages = BudgetStage::onlyTrashed()->latest('deleted_at')->get();
+        $stages = BudgetStage::onlyTrashed()
+            ->latest('deleted_at')
+            ->paginate(25, ['*'], 'stages_page')
+            ->withQueryString();
 
         return view('arsip.index', compact('transactions', 'categories', 'stages'));
     }
@@ -30,7 +40,27 @@ class TrashController extends Controller
         $transaction = Transaction::onlyTrashed()->findOrFail($id);
         $this->authorize('restore', $transaction);
 
-        $transaction->restore();
+        try {
+            DB::transaction(function () use ($transaction) {
+                $locked = Transaction::onlyTrashed()->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+                $category = Category::withTrashed()->whereKey($locked->category_id)->first();
+                $stage = BudgetStage::withTrashed()->whereKey($locked->budget_stage_id)->first();
+
+                if (! $category || $category->trashed() || ! $stage || $stage->trashed()) {
+                    throw ValidationException::withMessages([
+                        'restore' => 'Pos atau dana transaksi masih diarsipkan. Pulihkan induknya terlebih dahulu.',
+                    ]);
+                }
+
+                if (! $locked->isRejected()) {
+                    BudgetGuard::ensure((int) $locked->nominal, (int) $locked->category_id, (int) $locked->budget_stage_id);
+                }
+
+                $locked->restore();
+            });
+        } catch (ValidationException $e) {
+            return back()->with('error', $e->validator->errors()->first());
+        }
 
         ActivityLog::record('restore', 'transactions', $transaction->id, 'Memulihkan transaksi');
 
