@@ -4,7 +4,7 @@ Panduan singkat untuk agen/developer yang bekerja di repo ini.
 
 ## Ringkasan Proyek
 
-Sistem Keuangan Kecamatan Nyuatan — aplikasi Laravel 12 (PHP ^8.2) berbasis Blade +
+Sistem Keuangan Kecamatan Nyuatan — aplikasi Laravel 12 (PHP ^8.3) berbasis Blade +
 Bootstrap untuk monev anggaran dan pencatatan transaksi keuangan.
 
 - Aset frontend dimuat via **CDN** (Bootstrap, Font Awesome, Google Fonts) dengan SRI,

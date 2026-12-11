@@ -24,7 +24,7 @@ Aplikasi web monitoring & evaluasi (Monev) anggaran serta pencatatan transaksi k
 
 ## Kebutuhan
 
-- PHP 8.2+
+- PHP 8.3+
 - Composer
 - MySQL/MariaDB (atau SQLite untuk pengembangan)
 
