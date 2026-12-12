@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
@@ -202,7 +203,7 @@ class ReportTest extends TestCase
 
     public function test_pdf_uses_indonesian_month_names(): void
     {
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-01-15 10:30:00'));
+        $this->travelTo(Carbon::parse('2026-01-15 10:30:00'));
 
         $html = view('transactions.cetak', [
             'transactions' => collect(),

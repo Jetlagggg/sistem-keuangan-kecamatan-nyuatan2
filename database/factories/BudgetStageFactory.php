@@ -6,7 +6,7 @@ use App\Models\BudgetStage;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\BudgetStage>
+ * @extends Factory<BudgetStage>
  */
 class BudgetStageFactory extends Factory
 {
